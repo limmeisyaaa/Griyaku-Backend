@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Event Management Platform (MVP)
 
 A full-stack event management and ticketing platform built with **Express.js**, **TypeScript**, **Node.js**, and **Prisma**. This application allows organizers to create and promote events, while customers can browse, apply vouchers or system coupons, use points, and purchase tickets.
@@ -49,7 +48,6 @@ A full-stack event management and ticketing platform built with **Express.js**, 
 - **Transaction Management:** Organizers can accept, reject, and view customer payment proofs.
 - **Notification Emails:** Email notifications sent to customers upon transaction acceptance or rejection.
 - **Attendee List:** Show attendee lists including names, ticket quantities, and total prices paid.
-=======
 # Property Renting Web App — Backend API 🏠⚡
 
 This repository contains the backend RESTful API services for the Property Renting Web App. Built with Node.js, Express, and PostgreSQL/Prisma, this service manages core business logic including multi-role authentication, dynamic date-based room pricing algorithms, background automated order cancellations, email notifications, payment processing, and tenant sales reporting.
@@ -109,20 +107,24 @@ This repository contains the backend RESTful API services for the Property Renti
 ## 📁 Backend Directory Structure
 
 ```
-server/
-├── prisma/                 # Model Schema on Prisma
+.
+├── prisma/
+│   ├── migrations/         # Database migrations
+│   └── schema.prisma       # Prisma data model
 ├── src/
-│   ├── config/             # DB client, SMTP setup, Cloudinary configuration
-│   ├── controllers/        # Request handlers (HTTP status code formatting & response parsing)
-│   ├── errors/             # Error handlers
-│   ├── middlewares/        # JWT Auth, Role Guard (USER/TENANT), Multer File Upload & Validations
-│   ├── modules/            # Controller, Service and Repository of API's
-│   ├── routes/             # API Router modules (/auth, /properties, /orders, /reports, etc.)
-│   ├── services/           # Business logic, Dynamic Pricing calculation engine, Email service
-│   ├── scheduler/          # Node-cron automated background tasks (Deadline cancellations & Reminders)
-│   ├── utils/              # Custom Error Classes, Constants, Date helpers
-│   ├── validators/         # Validators request from front-end
-│   └── app.ts              # Express app initialization & global middlewares
-├── prisma.config.ts        # Database Prisma Config
-└── .env.example            # Environment variable template
->>>>>>> 06dc4e04c0888bfb908c2270a9159310cecd9526
+│   ├── config/             # Environment and cookie configuration
+│   ├── errors/             # Application errors and error handling
+│   ├── factories/          # Upload middleware factories
+│   ├── generated/prisma/   # Generated Prisma Client
+│   ├── interfaces/         # Shared TypeScript interfaces
+│   ├── libs/               # Prisma, email and template utilities
+│   ├── middlewares/        # Authentication, profile and upload middleware
+│   ├── modules/
+│   ├── routers/            # Express routers
+│   ├── scheduler/          # Scheduled jobs and runner
+│   ├── validators/         # Request validation schemas
+│   └── app.ts              # Express app initialization
+├── .env.example            # Environment variable template
+├── package.json            # Dependencies and scripts
+├── prisma.config.ts        # Prisma configuration
+└── tsconfig.json           # TypeScript configuration
