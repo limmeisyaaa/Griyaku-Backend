@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum UserRole {
+  USER
+  TENANT
+
+  @@map("user_role")
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PENDING_CONFIRMATION
+  PROCESSED
+  CANCELLED
+  COMPLETED
+
+  @@map("order_status")
+}
+
+enum PriceChangeType {
+  PERCENTAGE
+  NOMINAL
+
+  @@map("price_change_type")
+}
+
+// ==========================================
+// MODELS
+// ==========================================
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  role         UserRole @default(USER)
+  name         String   @db.VarChar(255)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String?  @map("password_hash") @db.VarChar(255)
+  avatarUrl    String?  @map("avatar_url") @db.VarChar(255)
+  isVerified   Boolean  @default(false) @map("is_verified")
+  provider     String?  @db.VarChar(50)
+  providerId   String?  @map("provider_id") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  emailVerifications EmailVerification[]
+  passwordResets     PasswordReset[]
+  properties         Property[]          @relation("TenantProperties")
+  orders             Order[]
+  reviews            Review[]
+
+  @@map("users")
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique @db.VarChar(255)
+  expiredAt DateTime @map("expired_at")
+  isUsed    Boolean  @default(false) @map("is_used")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verifications")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique @db.VarChar(255)
+  expiredAt DateTime @map("expired_at")
+  isUsed    Boolean  @default(false) @map("is_used")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
+}
+
+model PropertyCategory {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @db.VarChar(100)
+  description String?    @db.Text
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  properties  Property[]
+
+  @@map("property_categories")
+}
+
+model Property {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  categoryId  String   @map("category_id") @db.Uuid
+  name        String   @db.VarChar(255)
+  description String   @db.Text
+  province    String   @db.VarChar(100)
+  city        String   @db.VarChar(100)
+  address     String   @db.Text
+  latitude    Decimal? @db.Decimal(10, 8)
+  longitude   Decimal? @db.Decimal(11, 8)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant   User             @relation("TenantProperties", fields: [tenantId], references: [id], onDelete: Cascade)
+  category PropertyCategory @relation(fields: [categoryId], references: [id])
+  pictures PropertyPicture[]
+  rooms    Room[]
+  reviews  Review[]
+
+  @@map("properties")
+}
+
+model PropertyPicture {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  pictureUrl String   @map("picture_url") @db.VarChar(255)
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@map("property_pictures")
+}
+
+model Room {
+  id          String   @id @default(uuid()) @db.Uuid
+  propertyId  String   @map("property_id") @db.Uuid
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  basePrice   Decimal  @map("base_price") @db.Decimal(12, 2)
+  capacity    Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  property         Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  pictures         RoomPicture[]
+  unavailabilities RoomUnavailability[]
+  peakSeasonRates  PeakSeasonRate[]
+  orders           Order[]
+
+  @@map("rooms")
+}
+
+model RoomPicture {
+  id         String   @id @default(uuid()) @db.Uuid
+  roomId     String   @map("room_id") @db.Uuid
+  pictureUrl String   @map("picture_url") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("room_pictures")
+}
+
+model RoomUnavailability {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  reason    String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("room_unavailabilities")
+}
+
+model PeakSeasonRate {
+  id          String          @id @default(uuid()) @db.Uuid
+  roomId      String          @map("room_id") @db.Uuid
+  startDate   DateTime        @map("start_date") @db.Date
+  endDate     DateTime        @map("end_date") @db.Date
+  changeType  PriceChangeType @map("change_type")
+  changeValue Decimal         @map("change_value") @db.Decimal(12, 2)
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@map("peak_season_rates")
+}
+
+model Order {
+  id                     String      @id @default(uuid()) @db.Uuid
+  orderNumber            String      @unique @map("order_number") @db.VarChar(50)
+  userId                 String      @map("user_id") @db.Uuid
+  roomId                 String      @map("room_id") @db.Uuid
+  checkInDate            DateTime    @map("check_in_date") @db.Date
+  checkOutDate           DateTime    @map("check_out_date") @db.Date
+  totalGuests            Int         @map("total_guests")
+  totalPrice             Decimal     @map("total_price") @db.Decimal(12, 2)
+  status                 OrderStatus @default(PENDING_PAYMENT)
+  paymentProofUrl        String?     @map("payment_proof_url") @db.VarChar(255)
+  paymentProofUploadedAt DateTime?   @map("payment_proof_uploaded_at")
+  paymentExpiredAt       DateTime    @map("payment_expired_at")
+  createdAt              DateTime    @default(now()) @map("created_at")
+  updatedAt              DateTime    @updatedAt @map("updated_at")
+
+  user   User    @relation(fields: [userId], references: [id])
+  room   Room    @relation(fields: [roomId], references: [id])
+  review Review?
+
+  @@map("orders")
+}
+
+model Review {
+  id          String    @id @default(uuid()) @db.Uuid
+  orderId     String    @unique @map("order_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  propertyId  String    @map("property_id") @db.Uuid
+  rating      Int
+  comment     String?   @db.Text
+  tenantReply String?   @map("tenant_reply") @db.Text
+  repliedAt   DateTime? @map("replied_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  order    Order    @relation(fields: [orderId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+
+  @@map("reviews")
+}
