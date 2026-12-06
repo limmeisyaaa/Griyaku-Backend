@@ -1,3 +1,4 @@
+import { EMAIL_VERIFICATION_DURATION_MS } from "../../config/env.config";
 import { UserRole } from "../../generated/prisma";
 
 interface VerificationEmailData {
@@ -41,6 +42,8 @@ const renderVerificationEmail = ({
 
   const safeEmail = escapeHtml(email);
   const safeVerificationUrl = escapeHtml(verificationUrl);
+  const verificationDurationMinutes =
+    Number(EMAIL_VERIFICATION_DURATION_MS) / 60_000;
 
   return `<!doctype html>
 <html lang="en">
@@ -63,15 +66,15 @@ const renderVerificationEmail = ({
             <tr>
               <td style="padding:36px 32px 20px;">
                 <p style="margin:0 0 12px;color:#8A5A00;font:700 12px/1.4 Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;">Welcome to Griyaku</p>
-                <h1 style="margin:0 0 16px;color:#15171C;font:700 28px/1.25 Arial,sans-serif;">Verify your email address</h1>
-                <p style="margin:0 0 12px;color:#5D636E;font:15px/1.7 Arial,sans-serif;">Thanks for creating an account. Confirm that <strong style="color:#15171C;">${safeEmail}</strong> belongs to you to continue.</p>
-                <p style="margin:0;color:#5D636E;font:15px/1.7 Arial,sans-serif;">This verification link is valid for <strong style="color:#15171C;">1 hour</strong>.</p>
+                <h1 style="margin:0 0 16px;color:#15171C;font:700 28px/1.25 Arial,sans-serif;">Verify your email and set your password</h1>
+                <p style="margin:0 0 12px;color:#5D636E;font:15px/1.7 Arial,sans-serif;">Thanks for creating an account. Confirm that <strong style="color:#15171C;">${safeEmail}</strong> belongs to you, then set a password to finish signing up.</p>
+                <p style="margin:0;color:#5D636E;font:15px/1.7 Arial,sans-serif;">This verification link is valid for <strong style="color:#15171C;">${verificationDurationMinutes} minute${verificationDurationMinutes === 1 ? "" : "s"}</strong>.</p>
               </td>
             </tr>
             ${tenantNotice}
             <tr>
               <td align="center" style="padding:8px 32px 28px;">
-                <a href="${safeVerificationUrl}" style="display:inline-block;padding:15px 28px;background:#F4B23E;border:1px solid #F4B23E;border-radius:10px;color:#15171C;font:700 15px/1 Arial,sans-serif;text-decoration:none;">Verify email</a>
+                <a href="${safeVerificationUrl}" style="display:inline-block;padding:15px 28px;background:#F4B23E;border:1px solid #F4B23E;border-radius:10px;color:#15171C;font:700 15px/1 Arial,sans-serif;text-decoration:none;">Verify &amp; set password</a>
               </td>
             </tr>
             <tr>

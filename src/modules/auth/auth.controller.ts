@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import cookieConfig from "../../config/cookie.config";
 import {
-  ACCESS_SECRET,
+  EMAIL_VERIFICATION_DURATION_MS,
   GOOGLE_AUTH_CLIENT_ID,
   REFRESH_SECRET,
 } from "../../config/env.config";
@@ -16,15 +16,9 @@ import {
   credentialsSchema,
   googleAuthSchema,
   signUpSchema,
-  verifyEmailSchema,
 } from "../../validators/auth.validator";
 
 const googleClient = new OAuth2Client(GOOGLE_AUTH_CLIENT_ID);
-const EMAIL_VERIFICATION_DURATION_MS = 60 * 60 * 1000;
-const SIGN_UP_COMPLETION_TOKEN_EXPIRY = "15m";
-const SIGN_UP_COMPLETION_SECRET = createHash("sha256")
-  .update(`signup-completion:${ACCESS_SECRET}:${REFRESH_SECRET}`)
-  .digest("hex");
 
 const AuthController = {
   async signUp(req: Request, res: Response) {
@@ -54,7 +48,7 @@ const AuthController = {
     await AuthRepository.replaceEmailVerification(
       user.id,
       tokenHash,
-      new Date(Date.now() + EMAIL_VERIFICATION_DURATION_MS),
+      new Date(Date.now() + parseInt(EMAIL_VERIFICATION_DURATION_MS)),
     );
 
     await AuthService.sendVerificationEmail(
@@ -69,74 +63,22 @@ const AuthController = {
     });
   },
 
-  async verifyEmail(req: Request, res: Response) {
-    const input = verifyEmailSchema.parse(req.body);
-    const tokenHash = createHash("sha256").update(input.token).digest("hex");
-    const user = AuthService.requireUser(
-      await AuthRepository.consumeEmailVerification(tokenHash),
-      "Email verification link is invalid or expired!",
-      400,
-    );
-
-    if (user.passwordHash) {
-      const payload = { id: user.id, email: user.email, role: user.role };
-      const { accessToken, refreshToken } = AuthService.createSessionTokens(payload);
-      const { passwordHash: _passwordHash, ...safeUser } = user;
-
-      res.cookie("refresh-token", refreshToken, cookieConfig).send({
-        message: "Email verified successfully!",
-        data: { token: accessToken, user: safeUser },
-      });
-      return;
-    }
-
-    const completionToken = AuthService.generateToken(
-      {
-        id: user.id,
-        email: user.email,
-        purpose: "complete-sign-up",
-      },
-      SIGN_UP_COMPLETION_SECRET,
-      SIGN_UP_COMPLETION_TOKEN_EXPIRY,
-    );
-
-    res.send({
-      message: "Email verified. Complete your sign up.",
-      data: { completionToken, email: user.email },
-    });
-  },
-
   async completeSignUp(req: Request, res: Response) {
     const input = completeSignUpSchema.parse(req.body);
-    let tokenPayload;
-    try {
-      tokenPayload = AuthService.verifyToken(
-        input.completionToken,
-        SIGN_UP_COMPLETION_SECRET,
-      );
-    } catch {
-      throw new AppError("Sign up completion token is invalid or expired!", 401);
-    }
-
-    if (
-      typeof tokenPayload === "string" ||
-      tokenPayload.purpose !== "complete-sign-up" ||
-      typeof tokenPayload.id !== "string" ||
-      typeof tokenPayload.email !== "string"
-    ) {
-      throw new AppError("Sign up completion token is invalid or expired!", 401);
+    const verificationToken = input.token.replace(/^(?:user|tenant)-/i, "");
+    if (!verificationToken) {
+      throw new AppError("Email verification token is invalid!", 400);
     }
 
     const passwordHash = await AuthService.hashPassword(input.password);
     const user = AuthService.requireUser(
       await AuthRepository.completePendingSignup(
-        tokenPayload.id,
-        tokenPayload.email,
+        createHash("sha256").update(verificationToken).digest("hex"),
         input.name,
         passwordHash,
       ),
-      "This sign up has already been completed!",
-      409,
+      "Email verification link is invalid, expired, or already used!",
+      400,
     );
 
     const payload = { id: user.id, email: user.email, role: user.role };

@@ -55,7 +55,7 @@ const AuthService = {
 	},
 
 	sendVerificationEmail(email: string, token: string, role: UserRole) {
-		const verificationUrl = `${CLIENT_URL.replace(/\/+$/, "")}/verify-email?token=${encodeURIComponent(token)}`;
+		const verificationUrl = `${CLIENT_URL.replace(/\/+$/, "")}/verify-email?token=${role.toLocaleLowerCase()}-${encodeURIComponent(token)}`;
 		return sendEmail(
 			renderVerificationEmail({ email, verificationUrl, role }),
 			email,

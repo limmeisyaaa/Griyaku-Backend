@@ -89,7 +89,7 @@ const AuthRepository = {
     });
   },
 
-  consumeEmailVerification(token: string) {
+  completePendingSignup(token: string, name: string, passwordHash: string) {
     return prisma.$transaction(async (transaction) => {
       const verification = await transaction.emailVerification.findUnique({
         where: { token },
@@ -113,29 +113,24 @@ const AuthRepository = {
       });
       if (consumed.count !== 1) return null;
 
-      return transaction.user.update({
+      const completed = await transaction.user.updateMany({
+        where: {
+          id: verification.userId,
+          passwordHash: null,
+          provider: null,
+        },
+        data: {
+          name,
+          passwordHash,
+          isVerified: true,
+        },
+      });
+      if (completed.count !== 1) return null;
+
+      return transaction.user.findUnique({
         where: { id: verification.userId },
-        data: { isVerified: true },
         select: signupUserSelect,
       });
-    });
-  },
-
-  async completePendingSignup(
-    id: string,
-    email: string,
-    name: string,
-    passwordHash: string,
-  ) {
-    const updated = await prisma.user.updateMany({
-      where: { id, email, isVerified: true, passwordHash: null },
-      data: { name, passwordHash },
-    });
-    if (updated.count !== 1) return null;
-
-    return prisma.user.findUnique({
-      where: { id },
-      select: signupUserSelect,
     });
   },
 
