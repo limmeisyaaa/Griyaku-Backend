@@ -9,5 +9,5 @@ const cronRunner = () => {
 export default cronRunner;
 
 export const createScheduler = (expr: string, task: string | TaskFn) => {
-    cron.schedule(expr, task);
+    // cron.schedule(expr, task);
 }
