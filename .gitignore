@@ -3,9 +3,12 @@ docs/
 dist/
 features/
 .env
+env
 /src/generated/prisma
 # AI agent skills (generated locally)
 .agents/
 .claude/
 .windsurf/
 skills-lock.json
+postman/
+.postman/

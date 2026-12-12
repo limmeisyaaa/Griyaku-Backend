@@ -6,6 +6,7 @@ import authRouter from "./routers/auth.router";
 import appErrorHandler, { errorNormalizer } from "./errors/app-error.handler";
 import cookieParser from "cookie-parser";
 import cronRunner from "./scheduler/runner";
+import orderRouter from "./routers/order.router";
 
 export const app = express();
 // app.use(cors());
@@ -24,6 +25,7 @@ app.get("/api", (_request, response) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/orders", orderRouter);
 app.use(errorNormalizer);
 app.use(appErrorHandler);
 
