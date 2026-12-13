@@ -42,7 +42,7 @@ const SignUpController = {
     await AuthRepository.replaceEmailVerification(
       user.id,
       tokenHash,
-      new Date(Date.now() + parseInt(EMAIL_VERIFICATION_DURATION_MS)),
+      new Date(Date.now() + Number(EMAIL_VERIFICATION_DURATION_MS)),
     );
 
     await AuthService.sendVerificationEmail(
