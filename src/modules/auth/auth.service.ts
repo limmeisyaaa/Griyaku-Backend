@@ -13,6 +13,7 @@ import { UserRole } from "../../generated/prisma";
 import AppError from "../../errors/app-error";
 import sendEmail from "../nodemailer/mailer.service";
 import renderVerificationEmail from "../../templates/emails/verification-email.template";
+import renderForgotPasswordEmail from "../../templates/emails/forgot-password.template";
 import { resolve } from "node:path";
 
 const AuthService = {
@@ -55,11 +56,27 @@ const AuthService = {
 	},
 
 	sendVerificationEmail(email: string, token: string, role: UserRole) {
-		const verificationUrl = `${CLIENT_URL.replace(/\/+$/, "")}/verify-email?token=${role.toLocaleLowerCase()}-${encodeURIComponent(token)}`;
+		const verificationUrl = `${CLIENT_URL.replace(/\/+$/, "")}/verify-email?token=${encodeURIComponent(token)}`;
 		return sendEmail(
 			renderVerificationEmail({ email, verificationUrl, role }),
 			email,
-			"Verify your Griyaku email address",
+			"Verify Account - Griyaku",
+			[
+				{
+					filename: "Griyaku_Horizontal.png",
+					path: resolve(process.cwd(), "public", "Griyaku_Horizontal.png"),
+					cid: "griyaku-logo",
+				},
+			],
+		);
+	},
+
+	sendPasswordResetEmail(email: string, token: string) {
+		const resetUrl = `${CLIENT_URL.replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(token)}`;
+		return sendEmail(
+			renderForgotPasswordEmail({ email, resetUrl }),
+			email,
+			"Reset Password - Griyaku",
 			[
 				{
 					filename: "Griyaku_Horizontal.png",

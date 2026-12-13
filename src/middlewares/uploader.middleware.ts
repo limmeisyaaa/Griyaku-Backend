@@ -1,5 +1,14 @@
 import buildUploader from "../factories/uploader.factory";
 
+export const imageProfileUploader = (
+    allowedMimeTypes: string[] = [
+        "image/jpg", 
+        "image/jpeg", 
+        "image/gif", 
+        "image/png"], 
+    maxFileSize: number = 1
+) => buildUploader(allowedMimeTypes, maxFileSize);
+
 export const imageUploader = (
     allowedMimeTypes: string[] = [
         "image/jpg", 
