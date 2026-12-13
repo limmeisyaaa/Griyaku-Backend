@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import { APP_PORT, CLIENT_URL } from "./config/env.config";
 import authRouter from "./routers/auth.router";
+import profileRouter from "./routers/profile.router";
 import appErrorHandler, { errorNormalizer } from "./errors/app-error.handler";
 import cookieParser from "cookie-parser";
 import cronRunner from "./scheduler/runner";
@@ -26,6 +27,7 @@ app.get("/api", (_request, response) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api/orders", orderRouter);
+app.use("/api/profile", profileRouter);
 app.use(errorNormalizer);
 app.use(appErrorHandler);
 

@@ -32,7 +32,7 @@ export const uploadPaymentProof = async (
 export const uploadProfilePicture = async (
   file: Express.Multer.File,
   email: string,
-  userType: string,
+  role: string,
 ): Promise<string> => {
   if (!file) {
     throw new AppError("No file provided!", 400);
@@ -50,7 +50,7 @@ export const uploadProfilePicture = async (
   }
 
   const result = await cloudinary.uploader.upload(fileSource, {
-    folder: `${DIRECTORY_CLOUDINARY}/profile_pictures/${userType.toLowerCase()}/${email}`,
+    folder: `${DIRECTORY_CLOUDINARY}/profile_pictures/${role.toLowerCase()}/${email}`,
     resource_type: "image",
   });
 
@@ -60,7 +60,7 @@ export const uploadProfilePicture = async (
 export const uploadEventPicture = async (
   file: Express.Multer.File,
   orgName: string,
-  userType: string,
+  role: string,
 ): Promise<string> => {
   if (!file) {
     throw new AppError("No file provided!", 400);
@@ -78,7 +78,7 @@ export const uploadEventPicture = async (
   }
 
   const result = await cloudinary.uploader.upload(fileSource, {
-    folder: `${DIRECTORY_CLOUDINARY}/event_pictures/${userType.toLowerCase()}/${orgName}`,
+    folder: `${DIRECTORY_CLOUDINARY}/event_pictures/${role.toLowerCase()}/${orgName}`,
     resource_type: "image",
   });
 

@@ -24,8 +24,8 @@ export const REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || "1d";
 export const CLOUDINARY_URL = process.env.CLOUDINARY_URL || "";
 export const DIRECTORY_CLOUDINARY = process.env.DIRECTORY_CLOUDINARY;
 
-export const EMAIL_VERIFICATION_DURATION_MS =
-  process.env.EMAIL_VERIFICATION_DURATION_MS || 3600000;
+export const EMAIL_VERIFICATION_DURATION_MS = process.env.EMAIL_VERIFICATION_DURATION_MS || 3600000;
+export const PASSWORD_RESET_DURATION_MS = process.env.PASSWORD_RESET_DURATION_MS || 3600000;
 
 export const SMTP_HOST = process.env.SMTP_HOST || "";
 export const SMTP_PORT = process.env.SMTP_PORT || 587;
