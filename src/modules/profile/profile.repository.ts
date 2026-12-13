@@ -1,5 +1,5 @@
 import { prisma } from "../../libs/prisma.client";
-import { Prisma } from "../../generated/prisma";
+import catchRecordNotFound from "../../errors/prisma-error.helper";
 
 const profileUserSelect = {
   id: true,
@@ -14,26 +14,17 @@ const profileUserSelect = {
 } as const;
 
 const ProfileRepository = {
-  async updateProfile(
+  updateProfile(
     userId: string,
     data: { name?: string; avatarUrl?: string },
   ) {
-    try {
-      return await prisma.user.update({
+    return catchRecordNotFound(
+      prisma.user.update({
         where: { id: userId },
         data,
         select: profileUserSelect,
-      });
-    } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2025"
-      ) {
-        return null;
-      }
-
-      throw error;
-    }
+      }),
+    );
   },
 };
 
