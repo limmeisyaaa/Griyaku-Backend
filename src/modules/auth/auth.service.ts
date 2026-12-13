@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import jwt, { JwtPayload, SignOptions } from "jsonwebtoken";
+import { createHash, randomBytes } from "node:crypto";
 import {
   ACCESS_EXPIRES_IN,
   ACCESS_SECRET,
@@ -8,9 +9,9 @@ import {
   REFRESH_SECRET,
   SALT_ROUNDS,
 } from "../../config/env.config";
-import { randomBytes } from "node:crypto";
-import { UserRole } from "../../generated/prisma";
+import { Prisma, UserRole } from "../../generated/prisma";
 import AppError from "../../errors/app-error";
+import AuthRepository from "./auth.repository";
 import sendEmail from "../nodemailer/mailer.service";
 import renderVerificationEmail from "../../templates/emails/verification-email.template";
 import renderForgotPasswordEmail from "../../templates/emails/forgot-password.template";
@@ -25,15 +26,59 @@ const AuthService = {
 		return await bcrypt.compare(password, hashedPassword);
 	},
 
+	async completePasswordReset(token: string, password: string): Promise<void> {
+		const tokenHash = createHash("sha256").update(token).digest("hex");
+		const invalidLinkMessage =
+			"Password reset link is invalid, expired, or already used!";
+		const reset = this.requireUser(
+			await AuthRepository.findPasswordResetByToken(tokenHash),
+			invalidLinkMessage,
+			400,
+		);
+
+		if (
+			reset.isUsed ||
+			reset.expiredAt <= new Date() ||
+			reset.user.provider !== null ||
+			!reset.user.passwordHash ||
+			!reset.user.isVerified
+		) {
+			throw new AppError(invalidLinkMessage, 400);
+		}
+
+		const currentPasswordHash = reset.user.passwordHash;
+		if (await this.comparePassword(password, currentPasswordHash)) {
+			throw new AppError(
+				"New password must be different from your current password!",
+				400,
+			);
+		}
+
+		const passwordHash = await this.hashPassword(password);
+		try {
+			await AuthRepository.completePasswordReset(
+				reset.id,
+				reset.userId,
+				passwordHash,
+				currentPasswordHash,
+			);
+		} catch (error: unknown) {
+			if (
+				error instanceof Prisma.PrismaClientKnownRequestError &&
+				error.code === "P2025"
+			) {
+				throw new AppError(invalidLinkMessage, 400, error);
+			}
+
+			throw error;
+		}
+	},
+
 	requireUser<T>(user: T | null | undefined, message: string, status: number): T {
 		if (user === null || user === undefined) {
 			throw new AppError(message, status);
 		}
 		return user;
-	},
-
-	async generateReferralCode(){
-		return randomBytes(4).toString("hex").toUpperCase();
 	},
 
 	generateToken(payload: JwtPayload, secret: string, expiresIn: string) {

@@ -1,71 +1,63 @@
+import { Prisma, UserRole } from "../../generated/prisma";
+import type { User } from "../../generated/prisma";
 import { prisma } from "../../libs/prisma.client";
-import { UserRole } from "../../generated/prisma";
+import {
+  authCredentialsSelect,
+  googleAuthUserSelect,
+  passwordResetSelect,
+  signupUserSelect,
+  type AuthCredentials,
+  type GoogleAuthUser,
+  type PasswordResetForCompletion,
+  type SignupUser,
+} from "./auth.repository.types";
 
-const publicUserSelect = {
-  id: true,
-  role: true,
-  name: true,
-  email: true,
-  avatarUrl: true,
-  isVerified: true,
-  provider: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
-
-const googleAuthUserSelect = {
-  ...publicUserSelect,
-  providerId: true,
-} as const;
-
-const signupUserSelect = {
-  ...publicUserSelect,
-  passwordHash: true,
-} as const;
+export type SafeUser = Omit<User, "passwordHash">;
 
 const AuthRepository = {
-  findAuthCredentialsByEmailAndRole(email: string, role: UserRole) {
-    return prisma.user.findUnique({
+  findAuthCredentialsByEmailAndRole: async (
+    email: string,
+    role: UserRole,
+  ): Promise<AuthCredentials | null> => {
+    return await prisma.user.findUnique({
       where: { email, role },
-      select: { ...publicUserSelect, passwordHash: true },
+      select: authCredentialsSelect,
     });
   },
 
-  create(data: {
-    name: string;
-    email: string;
-    passwordHash: string;
-    avatarUrl?: string;
-  }) {
-    return prisma.user.create({
-      data,
-      select: { ...publicUserSelect, passwordHash: true },
+  create: async (data: Prisma.UserCreateInput): Promise<SafeUser> => {
+    return await prisma.user.create({ data });
+  },
+
+  findById: async (id: string): Promise<SafeUser | null> => {
+    return await prisma.user.findUnique({
+      where: { id }
     });
   },
 
-  findById(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: publicUserSelect,
-    });
-  },
-
-  findForSignup(email: string) {
-    return prisma.user.findFirst({
+  findForSignup: async (email: string): Promise<SignupUser | null> => {
+    return await prisma.user.findFirst({
       where: { email: { equals: email, mode: "insensitive" } },
       select: signupUserSelect,
     });
   },
 
-  createPendingSignup(email: string, role: UserRole) {
-    return prisma.user.create({
+  createPendingSignup: async (
+    email: string,
+    role: UserRole,
+  ): Promise<SignupUser> => {
+    return await prisma.user.create({
       data: { email, name: email.split("@")[0], role },
       select: signupUserSelect,
     });
   },
 
-  replacePasswordReset(userId: string, token: string, expiredAt: Date) {
-    return prisma.$transaction(async (transaction) => {
+  replacePasswordReset: async (
+    userId: string,
+    token: string,
+    expiredAt: Date,
+  ): Promise<void> => {
+    return await prisma.$transaction(async (transaction) => {
       await transaction.passwordReset.updateMany({
         where: { userId, isUsed: false },
         data: { isUsed: true },
@@ -76,133 +68,92 @@ const AuthRepository = {
     });
   },
 
-  findValidPasswordResetPasswordHash(token: string) {
-    return prisma.passwordReset.findUnique({
+  findPasswordResetByToken: async (
+    token: string,
+  ): Promise<PasswordResetForCompletion | null> => {
+    return await prisma.passwordReset.findUnique({
       where: { token },
-      select: {
-        isUsed: true,
-        expiredAt: true,
-        user: {
-          select: {
-            provider: true,
-            passwordHash: true,
-            isVerified: true,
-          },
-        },
-      },
-    }).then((reset) => {
-      if (
-        !reset ||
-        reset.isUsed ||
-        reset.expiredAt <= new Date() ||
-        reset.user.provider !== null ||
-        !reset.user.passwordHash ||
-        !reset.user.isVerified
-      ) {
-        return null;
-      }
-
-      return reset.user.passwordHash;
+      select: passwordResetSelect,
     });
   },
 
-  completePasswordReset(
-    token: string,
+  completePasswordReset: async (
+    resetId: string,
+    userId: string,
     passwordHash: string,
     expectedCurrentPasswordHash: string,
-  ) {
-    return prisma
-      .$transaction(async (transaction) => {
-        const reset = await transaction.passwordReset.findUnique({
-          where: { token },
-          select: {
-            id: true,
-            userId: true,
-            expiredAt: true,
-            isUsed: true,
-            user: {
-              select: {
-                provider: true,
-                passwordHash: true,
-                isVerified: true,
-              },
-            },
-          },
-        });
-
-        if (
-          !reset ||
-          reset.isUsed ||
-          reset.expiredAt <= new Date() ||
-          reset.user.provider !== null ||
-          !reset.user.passwordHash ||
-          reset.user.passwordHash !== expectedCurrentPasswordHash ||
-          !reset.user.isVerified
-        ) {
-          return null;
-        }
-
-        await transaction.user.update({
-          where: {
-            id: reset.userId,
-            provider: null,
-            passwordHash: reset.user.passwordHash,
-            isVerified: true,
-          },
-          data: { passwordHash },
-          select: { id: true },
-        });
-
-        await transaction.passwordReset.update({
-          where: {
-            id: reset.id,
-            isUsed: false,
-            expiredAt: { gt: new Date() },
-          },
-          data: { isUsed: true },
-          select: { id: true },
-        });
-
-        await transaction.passwordReset.updateMany({
-          where: {
-            userId: reset.userId,
-            id: { not: reset.id },
-            isUsed: false,
-          },
-          data: { isUsed: true },
-        });
-
-        return true;
+  ): Promise<void> => {
+    return await prisma.$transaction(async (transaction) => {
+      await transaction.user.update({
+        where: {
+          id: userId,
+          provider: null,
+          passwordHash: expectedCurrentPasswordHash,
+          isVerified: true,
+        },
+        data: { passwordHash },
+        select: { id: true },
       });
-  },
 
-  updatePassword(userId: string, passwordHash: string) {
-    return prisma.user.update({
-      where: { id: userId, provider: null },
-      data: { passwordHash },
+      await transaction.passwordReset.update({
+        where: {
+          id: resetId,
+          isUsed: false,
+          expiredAt: { gt: new Date() },
+        },
+        data: { isUsed: true },
+        select: { id: true },
+      });
+
+      await transaction.passwordReset.updateMany({
+        where: {
+          userId,
+          id: { not: resetId },
+          isUsed: false,
+        },
+        data: { isUsed: true },
+      });
     });
   },
 
-  updatePendingSignupRole(id: string, role: UserRole) {
-    return prisma.user.update({
+  updatePassword: async (
+    userId: string,
+    passwordHash: string,
+  ): Promise<SafeUser> => {
+    return await prisma.user.update({
+      where: { id: userId, provider: null },
+      data: { passwordHash },
+      omit: { passwordHash: true },
+    });
+  },
+
+  updatePendingSignupRole: async (
+    id: string,
+    role: UserRole,
+  ): Promise<SignupUser> => {
+    return await prisma.user.update({
       where: { id, passwordHash: null, provider: null },
       data: { role },
       select: signupUserSelect,
     });
   },
 
-  replaceEmailVerification(userId: string, token: string, expiredAt: Date) {
-    return prisma.emailVerification.create({
+  replaceEmailVerification: async (
+    userId: string,
+    token: string,
+    expiredAt: Date,
+  ): Promise<Prisma.EmailVerificationGetPayload<{}>> => {
+    return await prisma.emailVerification.create({
       data: { userId, token, expiredAt },
     });
   },
 
-  completePendingSignup(
+  completePendingSignup: async (
     token: string,
     name: string,
     passwordHash: string,
-  ) {
-    return prisma.$transaction(async (transaction) => {
+  ): Promise<SignupUser | null> => {
+    return await prisma.$transaction(async (transaction) => {
       const verification = await transaction.emailVerification.findUnique({
         where: { token },
         select: {
@@ -212,6 +163,7 @@ const AuthRepository = {
           isUsed: true,
         },
       });
+
       if (
         !verification ||
         verification.isUsed ||
@@ -239,27 +191,27 @@ const AuthRepository = {
         data: { isUsed: true },
       });
 
-      return transaction.user.findUnique({
+      return await transaction.user.findUnique({
         where: { id: verification.userId },
         select: signupUserSelect,
       });
     });
   },
 
-  findForGoogleAuth(email: string) {
-    return prisma.user.findUnique({
+  findForGoogleAuth: async (email: string): Promise<GoogleAuthUser | null> => {
+    return await prisma.user.findUnique({
       where: { email },
       select: googleAuthUserSelect,
     });
   },
 
-  createGoogleUser(data: {
+  createGoogleUser: async (data: {
     name: string;
     email: string;
     providerId: string;
     avatarUrl?: string;
-  }) {
-    return prisma.user.create({
+  }): Promise<GoogleAuthUser> => {
+    return await prisma.user.create({
       data: {
         ...data,
         provider: "google",
@@ -269,8 +221,12 @@ const AuthRepository = {
     });
   },
 
-  linkGoogleAccount(id: string, providerId: string, avatarUrl?: string) {
-    return prisma.user.update({
+  linkGoogleAccount: async (
+    id: string,
+    providerId: string,
+    avatarUrl?: string,
+  ): Promise<GoogleAuthUser> => {
+    return await prisma.user.update({
       where: { id },
       data: {
         provider: "google",
