@@ -1,10 +1,10 @@
 
 import { PrismaNeon } from '@prisma/adapter-neon'
-import { DATABASE_URL } from '../config/env.config'
+import { DATABASE_URL, DIRECT_URL } from '../config/env.config'
 import { PrismaClient } from '../generated/prisma'
 
 const adapter = new PrismaNeon({
-  connectionString: DATABASE_URL,
+  connectionString: DIRECT_URL,
 })
 
 export const prisma = new PrismaClient({ 
