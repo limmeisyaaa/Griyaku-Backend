@@ -6,7 +6,6 @@ import {
 import AppError from "../../../errors/app-error";
 import AuthRepository from "../auth.repository";
 import AuthService from "../auth.service";
-import catchRecordNotFound from "../../../errors/prisma-error.helper";
 import {
   completeSignUpSchema,
   signUpSchema
@@ -24,15 +23,9 @@ const SignUpController = {
       throw new AppError("An account with this email already exists!", 409);
     }
 
-    const user = AuthService.requireUser(
-      existingUser
-        ? await catchRecordNotFound(
-            AuthRepository.updatePendingSignupRole(existingUser.id, input.role),
-          )
-        : await AuthRepository.createPendingSignup(email, input.role),
-      "This email is already linked to an account!",
-      409,
-    );
+    const user = existingUser
+      ? await AuthRepository.updatePendingSignupRole(existingUser.id, input.role)
+      : await AuthRepository.createPendingSignup(email, input.role);
 
     const verificationToken = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256")
@@ -61,12 +54,10 @@ const SignUpController = {
     const input = completeSignUpSchema.parse(req.body);
     const passwordHash = await AuthService.hashPassword(input.password);
     AuthService.requireUser(
-      await catchRecordNotFound(
-        AuthRepository.completePendingSignup(
-          createHash("sha256").update(input.token).digest("hex"),
-          input.name,
-          passwordHash,
-        ),
+      await AuthRepository.completePendingSignup(
+        createHash("sha256").update(input.token).digest("hex"),
+        input.name,
+        passwordHash,
       ),
       "Email verification link is invalid, expired, or already used!",
       400,

@@ -2,7 +2,6 @@ import type { Request, Response } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { PASSWORD_RESET_DURATION_MS } from "../../../config/env.config";
 import AppError from "../../../errors/app-error";
-import catchRecordNotFound from "../../../errors/prisma-error.helper";
 import { changePasswordSchema, resetPasswordSchema, signUpSchema } from "../../../validators/auth.validator";
 import AuthRepository from "../auth.repository";
 import AuthService from "../auth.service";
@@ -58,29 +57,11 @@ const PasswordResetController = {
   async changePassword(req: Request, res: Response) {
     const input = changePasswordSchema.parse(req.body);
     if (!req.auth) throw new AppError("Unauthorized access!", 401);
-    const currentPasswordHash = AuthService.requireUser(
-      await AuthRepository.findAuthCredentialsByEmailAndRole(req.auth.email, req.auth.role),
-      "User not found!",
-      404,
-    );
-
-    if (await AuthService.comparePassword(input.password, currentPasswordHash.passwordHash ? currentPasswordHash.passwordHash : "")) {
-      throw new AppError(
-        "New password must be different from your current password!",
-        400,
-      );
-    }
-
-    const passwordHash = await AuthService.hashPassword(input.password);
-    AuthService.requireUser(
-      await catchRecordNotFound(
-        AuthRepository.updatePassword(
-          req.auth.id,
-          passwordHash,
-        ),
-      ),
-      "Failed to update password!",
-      500,
+    await AuthService.changePassword(
+      req.auth.id,
+      req.auth.email,
+      req.auth.role,
+      input.password,
     );
 
     res.status(200).send({

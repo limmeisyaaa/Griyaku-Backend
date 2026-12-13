@@ -55,23 +55,35 @@ const AuthService = {
 		}
 
 		const passwordHash = await this.hashPassword(password);
-		try {
-			await AuthRepository.completePasswordReset(
+		await AuthRepository.completePasswordReset(
 				reset.id,
 				reset.userId,
 				passwordHash,
 				currentPasswordHash,
 			);
-		} catch (error: unknown) {
-			if (
-				error instanceof Prisma.PrismaClientKnownRequestError &&
-				error.code === "P2025"
-			) {
-				throw new AppError(invalidLinkMessage, 400, error);
-			}
+	},
 
-			throw error;
+	async changePassword(
+		userId: string,
+		email: string,
+		role: UserRole,
+		password: string,
+	): Promise<void> {
+		const user = this.requireUser(
+			await AuthRepository.findAuthCredentialsByEmailAndRole(email, role),
+			"User not found!",
+			404,
+		);
+
+		if (await this.comparePassword(password, user.passwordHash || "")) {
+			throw new AppError(
+				"New password must be different from your current password!",
+				400,
+			);
 		}
+
+		const passwordHash = await this.hashPassword(password);
+		await AuthRepository.updatePassword(userId, passwordHash);
 	},
 
 	requireUser<T>(user: T | null | undefined, message: string, status: number): T {
