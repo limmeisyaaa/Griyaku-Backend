@@ -1,30 +1,14 @@
 import { prisma } from "../../libs/prisma.client";
-import catchRecordNotFound from "../../errors/prisma-error.helper";
+import { Prisma, User } from "../../generated/prisma";
 
-const profileUserSelect = {
-  id: true,
-  role: true,
-  name: true,
-  email: true,
-  avatarUrl: true,
-  isVerified: true,
-  provider: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
+export type SafeUser = Omit<User, "passwordHash">;
 
 const ProfileRepository = {
-  updateProfile(
-    userId: string,
-    data: { name?: string; avatarUrl?: string },
-  ) {
-    return catchRecordNotFound(
-      prisma.user.update({
-        where: { id: userId },
-        data,
-        select: profileUserSelect,
-      }),
-    );
+  updateProfile: async (args: Prisma.UserUpdateArgs): Promise<SafeUser | null> => {
+    return prisma.user.update({
+        ...args,
+        omit: { passwordHash: true },
+    });
   },
 };
 

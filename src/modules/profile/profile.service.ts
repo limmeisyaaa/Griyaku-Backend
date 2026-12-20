@@ -19,9 +19,12 @@ const ProfileService = {
       ? await uploadProfilePicture(profilePicture, email, role)
       : undefined;
 
-    return ProfileRepository.updateProfile(userId, {
-      ...(name !== undefined ? { name } : {}),
-      ...(avatarUrl ? { avatarUrl } : {}),
+    return ProfileRepository.updateProfile({
+      where: { id: userId },
+      data: {
+        ...(name !== undefined ? { name } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+      },
     });
   },
 };
