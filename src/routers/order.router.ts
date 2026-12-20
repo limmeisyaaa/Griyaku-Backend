@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { roleGuard, verifyAccessToken } from "../middlewares/auth.middleware";
 import { UserRole } from "../generated/prisma";
-import OrderController from "../modules/orders/order.controller";
+import { roleGuard, verifyAccessToken } from "../middlewares/auth.middleware";
 import { imageUploader } from "../middlewares/uploader.middleware";
+import OrderController from "../modules/orders/order.controller";
 
 const orderRouter = Router();
 
@@ -40,6 +40,20 @@ orderRouter.post(
   roleGuard(UserRole.USER),
   imageUploader(["image/jpeg", "image/png"], 1).single("paymentProof"),
   OrderController.uploadProof,
+);
+
+orderRouter.get(
+  "/rooms/:id",
+  verifyAccessToken,
+  roleGuard(UserRole.USER),
+  OrderController.getRoomSummary,
+);
+
+orderRouter.post(
+  "/quote",
+  verifyAccessToken,
+  roleGuard(UserRole.USER),
+  OrderController.getOrderQuote,
 );
 
 export default orderRouter;

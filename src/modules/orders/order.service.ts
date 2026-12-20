@@ -1,4 +1,8 @@
 import { randomBytes } from "node:crypto";
+import {
+  DIRECTORY_CLOUDINARY,
+  PAYMENT_DEADLINE_MS,
+} from "../../config/env.config";
 import AppError from "../../errors/app-error";
 import {
   Order,
@@ -6,18 +10,25 @@ import {
   PriceChangeType,
   Prisma,
 } from "../../generated/prisma";
-import OrderRepository from "./order.repository";
-import { PAYMENT_DEADLINE_MS } from "../../config/env.config";
+import { prisma } from "../../libs/prisma.client";
+import { buildMeta } from "../../utils/pagination";
 import {
   CreateOrderInput,
   OrderListQuery,
 } from "../../validators/order.validator";
-import { prisma } from "../../libs/prisma.client";
 import AuthRepository from "../auth/auth.repository";
-import { uploadPaymentProof } from "../cloudinary/cloudinary.service";
-import { buildMeta } from "../../utils/pagination";
+import { getCloudinaryUrl } from "../cloudinary/cloudinary.service";
+import OrderRepository from "./order.repository";
 
-type typePeakRates = Awaited<ReturnType<typeof OrderRepository.findPeakRates>>;
+type TypePeakRates = Awaited<ReturnType<typeof OrderRepository.findPeakRates>>;
+type TypeNightlyPrice = {
+  date: Date;
+  price: number;
+  peak: {
+    changeType: PriceChangeType;
+    changeValue: number;
+  } | null;
+};
 
 const OrderService = {
   buildOrderListWhere(
@@ -52,13 +63,14 @@ const OrderService = {
     return { data, meta: buildMeta(query.page, query.limit, total) };
   },
   async getBookableRoom(input: CreateOrderInput) {
-    const room = await OrderRepository.findRoomById(input.roomId);
-
-    if (!room) throw new AppError("Room not found!", 404);
-
+    const room = await OrderService.getRoomSummary(input.roomId);
     if (room.capacity < input.totalGuests)
       throw new AppError("Guests exceed capacity!", 400);
-
+    return room;
+  },
+  async getRoomSummary(id: string) {
+    const room = await OrderRepository.findRoomById(id);
+    if (!room) throw new AppError("Room not found!", 404);
     return room;
   },
   async getOwnedOrder(orderId: string, userId: string): Promise<Order> {
@@ -81,12 +93,14 @@ const OrderService = {
   ): Promise<Order> {
     const getOrder = await OrderService.getOwnedOrder(orderId, userId);
     OrderService.assertCanUploadProof(getOrder);
-    const secureUrl = await uploadPaymentProof(file, getOrder.id);
+    const pathCloud = `${DIRECTORY_CLOUDINARY}/payment_proofs/${getOrder.id}`;
+
+    const secureUrl = await getCloudinaryUrl(file, pathCloud);
     return await OrderRepository.savePaymentProof(getOrder.id, secureUrl);
   },
   calculateTotal(
     basePrice: number,
-    peakRates: typePeakRates,
+    peakRates: TypePeakRates,
     input: CreateOrderInput,
   ) {
     let accumulator = 0;
@@ -118,7 +132,7 @@ const OrderService = {
     if (!check?.isVerified)
       throw new AppError("Unverified User cannot place order!", 403);
   },
-  getNightlyPrice(basePrice: number, peakRates: typePeakRates, night: Date) {
+  getNightlyPrice(basePrice: number, peakRates: TypePeakRates, night: Date) {
     let nightPrice = basePrice;
     const findPeakRate = peakRates.find(
       (e) =>
@@ -169,6 +183,50 @@ const OrderService = {
       input,
     );
     return OrderService.insertOrder(input, userId, totalPrice);
+  },
+  async getOrderQuote(input: CreateOrderInput) {
+    const room = await OrderService.getBookableRoom(input);
+    const peakRates = await OrderRepository.findPeakRates(input);
+    const nights = OrderService.getNightlyBreakDown(
+      Number(room.basePrice),
+      peakRates,
+      input,
+    );
+    const totalPrice = nights.reduce((acc, curr) => acc + curr.price, 0);
+    return { room, nights, totalPrice };
+  },
+  findPeakRateForNight(
+    peakRates: TypePeakRates,
+    night: Date,
+  ): TypePeakRates[number] | undefined {
+    return peakRates.find(
+      (e) =>
+        night.getTime() >= e.startDate.getTime() &&
+        night.getTime() <= e.endDate.getTime(),
+    );
+  },
+  getNightlyBreakDown(
+    basePrice: number,
+    peakRates: TypePeakRates,
+    input: CreateOrderInput,
+  ): TypeNightlyPrice[] {
+    const newCheckIn = new Date(input.checkInDate);
+    const rates: TypeNightlyPrice[] = [];
+    while (newCheckIn.getTime() < input.checkOutDate.getTime()) {
+      const rate = OrderService.findPeakRateForNight(peakRates, newCheckIn);
+      rates.push({
+        date: new Date(newCheckIn),
+        peak: rate
+          ? {
+              changeType: rate.changeType,
+              changeValue: Number(rate.changeValue),
+            }
+          : null,
+        price: OrderService.getNightlyPrice(basePrice, peakRates, newCheckIn),
+      });
+      newCheckIn.setUTCDate(newCheckIn.getUTCDate() + 1);
+    }
+    return rates;
   },
 };
 

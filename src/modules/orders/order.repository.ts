@@ -20,9 +20,26 @@ const OrderRepository = {
       where: { id },
       select: {
         id: true,
+        name: true,
         basePrice: true,
         capacity: true,
         propertyId: true,
+        pictures: {
+          select: {
+            pictureUrl: true,
+          },
+          orderBy: {
+            createdAt: "asc",
+          },
+          take: 1,
+        },
+        property: {
+          select: {
+            name: true,
+            address: true,
+            city: true,
+          },
+        },
       },
     });
   },
@@ -45,7 +62,17 @@ const OrderRepository = {
             property: {
               select: {
                 city: true,
+                name: true
               },
+            },
+            pictures: {
+              select: {
+                pictureUrl: true,
+              },
+              orderBy: {
+                createdAt: "asc",
+              },
+              take: 1,
             },
           },
         },
@@ -133,20 +160,20 @@ const OrderRepository = {
       data: { status: OrderStatus.CANCELLED },
     });
   },
-  cancelExpiredOrder(now: Date): Promise<{count: number}> {
+  cancelExpiredOrder(now: Date): Promise<{ count: number }> {
     return prisma.order.updateMany({
       where: {
         status: OrderStatus.PENDING_PAYMENT,
         paymentProofUrl: null,
         paymentExpiredAt: {
-          lt: now
-        }
+          lt: now,
+        },
       },
       data: {
-        status: OrderStatus.CANCELLED
-      }
-    })
-  }
+        status: OrderStatus.CANCELLED,
+      },
+    });
+  },
 };
 
 export default OrderRepository;

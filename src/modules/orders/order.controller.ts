@@ -56,6 +56,22 @@ const OrderController = {
       data: cancelMyOrder,
     });
   },
+  async getRoomSummary(req: Request, res: Response): Promise<void> {
+    const { id } = orderIdParamSchema.parse(req.params);
+    const getRoom = await OrderService.getRoomSummary(id);
+    res.status(200).send({
+      message: "Request successfull!",
+      data: getRoom,
+    });
+  },
+  async getOrderQuote(req: Request, res: Response): Promise<void> {
+    const input = createOrderSchema.parse(req.body);
+    const getQuote = await OrderService.getOrderQuote(input);
+    res.status(200).send({
+      message: "Request successfull!",
+      data: getQuote,
+    });
+  },
 };
 
 export default OrderController;
