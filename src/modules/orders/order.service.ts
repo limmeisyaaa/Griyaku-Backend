@@ -1,5 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { PAYMENT_DEADLINE_MS } from "../../config/env.config";
+import {
+  DIRECTORY_CLOUDINARY,
+  PAYMENT_DEADLINE_MS,
+} from "../../config/env.config";
 import AppError from "../../errors/app-error";
 import {
   Order,
@@ -14,7 +17,7 @@ import {
   OrderListQuery,
 } from "../../validators/order.validator";
 import AuthRepository from "../auth/auth.repository";
-import { uploadPaymentProof } from "../cloudinary/cloudinary.service";
+import { getCloudinaryUrl } from "../cloudinary/cloudinary.service";
 import OrderRepository from "./order.repository";
 
 type TypePeakRates = Awaited<ReturnType<typeof OrderRepository.findPeakRates>>;
@@ -90,7 +93,9 @@ const OrderService = {
   ): Promise<Order> {
     const getOrder = await OrderService.getOwnedOrder(orderId, userId);
     OrderService.assertCanUploadProof(getOrder);
-    const secureUrl = await uploadPaymentProof(file, getOrder.id);
+    const pathCloud = `${DIRECTORY_CLOUDINARY}/payment_proofs/${getOrder.id}`;
+
+    const secureUrl = await getCloudinaryUrl(file, pathCloud);
     return await OrderRepository.savePaymentProof(getOrder.id, secureUrl);
   },
   calculateTotal(
