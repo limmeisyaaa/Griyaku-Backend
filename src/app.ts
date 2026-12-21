@@ -9,6 +9,8 @@ import cookieParser from "cookie-parser";
 import cronRunner from "./scheduler/runner";
 import orderRouter from "./routers/order.router";
 import ProfileController from "./modules/profile/profile.controller";
+import propertyCategoryRouter from "./routers/property-category.router";
+import propertiesRoomsRouter from "./routers/properties-rooms.router";
 
 export const app = express();
 // app.use(cors());
@@ -31,6 +33,8 @@ app.get("/api/email-change/verify", ProfileController.verifyEmailChange);
 app.use("/api/auth", authRouter);
 app.use("/api/orders", orderRouter);
 app.use("/api/profile", profileRouter);
+app.use("/api/property-categories", propertyCategoryRouter);
+app.use("/api/properties-rooms", propertiesRoomsRouter);
 app.use(errorNormalizer);
 app.use(appErrorHandler);
 

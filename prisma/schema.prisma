@@ -35,6 +35,13 @@ enum PriceChangeType {
   @@map("price_change_type")
 }
 
+enum PrimaryPropertyType {
+  VILLA
+  APARTMENT
+  HOUSE 
+
+  @@map("primary_property_type")
+}
 // ==========================================
 // MODELS
 // ==========================================
@@ -58,6 +65,7 @@ model User {
   properties         Property[]          @relation("TenantProperties")
   orders             Order[]
   reviews            Review[]
+  propertyCategories PropertyCategory[]
 
   @@map("users")
 }
@@ -90,13 +98,16 @@ model PasswordReset {
 }
 
 model PropertyCategory {
-  id          String     @id @default(uuid()) @db.Uuid
-  name        String     @db.VarChar(100)
-  description String?    @db.Text
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  id            String              @id @default(uuid()) @db.Uuid
+  userId        String              @map("user_id") @db.Uuid
+  categoryType  PrimaryPropertyType @map("category_type")
+  name          String              @db.VarChar(100)
+  description   String?             @db.Text
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
 
   properties  Property[]
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("property_categories")
 }
