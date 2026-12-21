@@ -4,7 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   ACCESS_EXPIRES_IN,
   ACCESS_SECRET,
-  APP_URL,
   CLIENT_URL,
   REFRESH_EXPIRES_IN,
   REFRESH_SECRET,
