@@ -12,20 +12,15 @@ import {
 } from "../../../validators/auth.validator";
 
 const SignUpController = {
-  async signUp(req: Request, res: Response) {
+  async signUp(req: Request, res: Response): Promise<void> {
     const input = signUpSchema.parse(req.body);
     const email = input.email.toLowerCase();
     const existingUser = await AuthRepository.findForSignup(email);
-    if (
-      existingUser?.provider ||
-      (existingUser?.isVerified && existingUser.passwordHash)
-    ) {
+    if ( existingUser && existingUser.isVerified ) {
       throw new AppError("An account with this email already exists!", 409);
-    }
+    } 
 
-    const user = existingUser
-      ? await AuthRepository.updatePendingSignupRole(existingUser.id, input.role)
-      : await AuthRepository.createPendingSignup(email, input.role);
+    const user = existingUser ? existingUser : await AuthRepository.createPendingSignup(email, input.role);
 
     const verificationToken = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256")
@@ -50,7 +45,7 @@ const SignUpController = {
     });
   },
 
-  async completeSignUp(req: Request, res: Response) {
+  async completeSignUp(req: Request, res: Response): Promise<void> {
     const input = completeSignUpSchema.parse(req.body);
     const passwordHash = await AuthService.hashPassword(input.password);
     AuthService.requireUser(

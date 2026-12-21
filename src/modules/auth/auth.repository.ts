@@ -142,9 +142,75 @@ const AuthRepository = {
     userId: string,
     token: string,
     expiredAt: Date,
+    pendingEmail?: string,
   ): Promise<Prisma.EmailVerificationGetPayload<{}>> => {
-    return await prisma.emailVerification.create({
-      data: { userId, token, expiredAt },
+    return await prisma.$transaction(async (transaction) => {
+      await transaction.emailVerification.updateMany({
+        where: { userId, isUsed: false },
+        data: { isUsed: true },
+      });
+
+      return transaction.emailVerification.create({
+        data: { userId, token, expiredAt, pendingEmail },
+      });
+    });
+  },
+
+  findEmailVerificationByToken: async (token: string) => {
+    return prisma.emailVerification.findUnique({
+      where: { token },
+      select: {
+        id: true,
+        userId: true,
+        pendingEmail: true,
+        expiredAt: true,
+        isUsed: true,
+      },
+    });
+  },
+
+  completeEmailChange: async (
+    verificationId: string,
+    userId: string,
+    pendingEmail: string,
+  ): Promise<SafeUser | null> => {
+    return prisma.$transaction(async (transaction) => {
+      const verification = await transaction.emailVerification.findFirst({
+        where: {
+          id: verificationId,
+          userId,
+          pendingEmail,
+          isUsed: false,
+          expiredAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
+      if (!verification) return null;
+
+      await transaction.user.update({
+        where: { id: userId },
+        data: { email: pendingEmail, isVerified: true },
+        omit: { passwordHash: true },
+      });
+
+      await transaction.emailVerification.updateMany({
+        where: { userId, isUsed: false },
+        data: { isUsed: true },
+      });
+
+      return transaction.user.findUnique({
+        where: { id: userId },
+        omit: { passwordHash: true },
+      });
+    });
+  },
+
+  findLastExpiredPasswordReset: async (
+    id: string,
+  ): Promise<Prisma.PasswordResetGetPayload<{}> | null> => {
+    return await prisma.passwordReset.findFirst({
+      where: { userId: id, isUsed: false },
+      orderBy: { expiredAt: "desc" },
     });
   },
 
@@ -159,6 +225,7 @@ const AuthRepository = {
         select: {
           id: true,
           userId: true,
+          pendingEmail: true,
           expiredAt: true,
           isUsed: true,
         },
@@ -167,6 +234,7 @@ const AuthRepository = {
       if (
         !verification ||
         verification.isUsed ||
+        verification.pendingEmail !== null ||
         verification.expiredAt <= new Date()
       ) {
         return null;

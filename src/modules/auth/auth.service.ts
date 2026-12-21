@@ -16,8 +16,14 @@ import sendEmail from "../nodemailer/mailer.service";
 import renderVerificationEmail from "../../templates/emails/verification-email.template";
 import renderForgotPasswordEmail from "../../templates/emails/forgot-password.template";
 import { resolve } from "node:path";
+import renderEmailChangeVerificationEmail from "../../templates/emails/email-change-verification.template";
 
 const AuthService = {
+	async checkExpiredPasswordResetToken(id: string): Promise<boolean> {
+		const reset = await AuthRepository.findLastExpiredPasswordReset(id);
+		return !reset || reset.expiredAt <= new Date();
+	},
+
 	async hashPassword(password: string) {
 		return await bcrypt.hash(password, Number(SALT_ROUNDS));
 	},
@@ -118,6 +124,22 @@ const AuthService = {
 			renderVerificationEmail({ email, verificationUrl, role }),
 			email,
 			"Verify Account - Griyaku",
+			[
+				{
+					filename: "Griyaku_Horizontal.png",
+					path: resolve(process.cwd(), "public", "Griyaku_Horizontal.png"),
+					cid: "griyaku-logo",
+				},
+			],
+		);
+	},
+
+	sendEmailChangeVerificationEmail(email: string, token: string) {
+		const verificationUrl = `${CLIENT_URL.replace(/\/+$/, "")}/email-change/verify?token=${encodeURIComponent(token)}`;
+		return sendEmail(
+			renderEmailChangeVerificationEmail(email, verificationUrl),
+			email,
+			"Verify New Email - Griyaku",
 			[
 				{
 					filename: "Griyaku_Horizontal.png",

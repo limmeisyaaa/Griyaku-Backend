@@ -7,7 +7,7 @@ import AuthRepository from "../auth.repository";
 import AuthService from "../auth.service";
 
 const PasswordResetController = {
-    async forgotPassword(req: Request, res: Response) {
+  async forgotPassword(req: Request, res: Response): Promise<void> {
     const input = signUpSchema.parse(req.body);
     const user = AuthService.requireUser(
       await AuthRepository.findAuthCredentialsByEmailAndRole(input.email.toLowerCase(), input.role),
@@ -25,6 +25,14 @@ const PasswordResetController = {
         400,
       );
     }
+
+    if(await AuthService.checkExpiredPasswordResetToken(user.id)) {
+      throw new AppError(
+        "Password reset link is already sent. Please check your email or wait for the link to expire.",
+        400,
+      );
+    }
+    
 
     if (user) {
       const resetToken = randomBytes(32).toString("hex");
@@ -45,7 +53,7 @@ const PasswordResetController = {
     });
   },
 
-  async resetPassword(req: Request, res: Response) {
+  async resetPassword(req: Request, res: Response): Promise<void> {
     const input = resetPasswordSchema.parse(req.body);
     await AuthService.completePasswordReset(input.token, input.password);
 
@@ -54,7 +62,7 @@ const PasswordResetController = {
     });
   },
 
-  async changePassword(req: Request, res: Response) {
+  async changePassword(req: Request, res: Response): Promise<void> {
     const input = changePasswordSchema.parse(req.body);
     if (!req.auth) throw new AppError("Unauthorized access!", 401);
     await AuthService.changePassword(

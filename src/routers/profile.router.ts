@@ -12,4 +12,8 @@ profileRouter.patch(
   ProfileController.editProfile,
 );
 
+profileRouter.get(
+  "/email-change/verify", 
+  ProfileController.verifyEmailChange);
+
 export default profileRouter;
