@@ -8,6 +8,7 @@ import appErrorHandler, { errorNormalizer } from "./errors/app-error.handler";
 import cookieParser from "cookie-parser";
 import cronRunner from "./scheduler/runner";
 import orderRouter from "./routers/order.router";
+import ProfileController from "./modules/profile/profile.controller";
 
 export const app = express();
 // app.use(cors());
@@ -24,6 +25,8 @@ cronRunner(); // Call the cronRunner function to start the cron job
 app.get("/api", (_request, response) => {
   response.json({ status: "ok" });
 });
+
+app.get("/api/email-change/verify", ProfileController.verifyEmailChange);
 
 app.use("/api/auth", authRouter);
 app.use("/api/orders", orderRouter);

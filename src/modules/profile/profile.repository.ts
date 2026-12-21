@@ -10,6 +10,16 @@ const ProfileRepository = {
         omit: { passwordHash: true },
     });
   },
+
+  findEmailOwnerExcludingId: async (email: string, userId: string) => {
+    return prisma.user.findFirst({
+      where: {
+        email: { equals: email, mode: "insensitive" },
+        id: { not: userId },
+      },
+      select: { id: true },
+    });
+  },
 };
 
 export default ProfileRepository;

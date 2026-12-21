@@ -63,12 +63,13 @@ model User {
 }
 
 model EmailVerification {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  token     String   @unique @db.VarChar(255)
-  expiredAt DateTime @map("expired_at")
-  isUsed    Boolean  @default(false) @map("is_used")
-  createdAt DateTime @default(now()) @map("created_at")
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  token         String    @unique @db.VarChar(255)
+  pendingEmail  String?   @map("pending_email") @db.VarChar(255)
+  expiredAt     DateTime  @map("expired_at")
+  isUsed        Boolean   @default(false) @map("is_used")
+  createdAt     DateTime  @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
