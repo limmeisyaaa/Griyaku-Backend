@@ -55,7 +55,7 @@ const deleteAssetFolder = async (folderPath: string): Promise<void> => {
         throw error;
       });
     if (!response) break;
-    subfolderPaths.push(...response.folders.map((folder) => folder.path));
+    subfolderPaths.push(...response.folders.map((folder: { path: string }) => folder.path));
     subfolderCursor = response.next_cursor;
   } while (subfolderCursor);
 
