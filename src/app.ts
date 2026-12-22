@@ -11,6 +11,8 @@ import orderRouter from "./routers/order.router";
 import ProfileController from "./modules/profile/profile.controller";
 import propertyCategoryRouter from "./routers/property-category.router";
 import propertiesRoomsRouter from "./routers/properties-rooms.router";
+import roomsRouter from "./routers/rooms.router";
+import propertiesRouter from "./routers/properties.router";
 
 export const app = express();
 // app.use(cors());
@@ -35,6 +37,8 @@ app.use("/api/orders", orderRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/property-categories", propertyCategoryRouter);
 app.use("/api/properties-rooms", propertiesRoomsRouter);
+app.use("/api/rooms", roomsRouter);
+app.use("/api/properties", propertiesRouter);
 app.use(errorNormalizer);
 app.use(appErrorHandler);
 

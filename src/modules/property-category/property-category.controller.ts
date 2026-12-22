@@ -15,9 +15,12 @@ const PropertyCategoryController = {
   },
   
   async addCategory(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const input = propertyCategorySchema.parse(req.body);
-    const create = await PropertyCategoryService.createCategory(req.auth.id, input);
+    const data = {
+      ...input,
+      userId: req.auth?.id,
+    };
+    const create = await PropertyCategoryService.createCategory(data);
 
     res.status(200).send({
       message: "Property category created successfully!",

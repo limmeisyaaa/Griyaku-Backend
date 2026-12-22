@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import AppError from "../../errors/app-error";
 import PropertiesRoomsService from "./properties-rooms.service";
-import { addPropertySchema } from "../../validators/add-property.validator";
+import { addPropertyRoomsSchema } from "../../validators/add-property.validator";
 import { paginationQuerySchema } from "../../validators/pagination.validator";
 
 const MAX_PROPERTY_PICTURES = 3;
@@ -47,7 +47,7 @@ const PropertiesRoomsController = {
   async addProperty(req: Request, res: Response): Promise<void> {
     if (!req.auth) throw new AppError("Unauthorized access!", 401);
 
-    const input = addPropertySchema.parse({
+    const input = addPropertyRoomsSchema.parse({
       ...req.body,
       latitude: parseNullableNumber(req.body?.latitude, "latitude"),
       longitude: parseNullableNumber(req.body?.longitude, "longitude"),
