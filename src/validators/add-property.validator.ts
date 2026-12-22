@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const addPropertyRoomSchema = z.strictObject({
+export const addRoomSchema = z.strictObject({
   name: z
     .string()
     .trim()
@@ -18,7 +18,7 @@ export const addPropertyRoomSchema = z.strictObject({
     .positive("Room capacity must be greater than zero!"),
 });
 
-export const addPropertySchema = z.strictObject({
+export const addPropertyRoomsSchema = z.strictObject({
   categoryId: z.string().uuid("Category ID must be a valid UUID!"),
   name: z
     .string()
@@ -40,6 +40,9 @@ export const addPropertySchema = z.strictObject({
   latitude: z.number().finite().min(-90).max(90).nullable(),
   longitude: z.number().finite().min(-180).max(180).nullable(),
   rooms: z
-    .array(addPropertyRoomSchema)
+    .array(addRoomSchema)
     .min(1, "Add at least one room to the property!"),
 });
+
+export type AddRoomSchema = z.infer<typeof addRoomSchema>;
+export type AddPropertyRoomsSchema = z.infer<typeof addPropertyRoomsSchema>;

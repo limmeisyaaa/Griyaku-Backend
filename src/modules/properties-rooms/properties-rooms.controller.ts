@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import AppError from "../../errors/app-error";
 import PropertiesRoomsService from "./properties-rooms.service";
-import { addPropertySchema } from "../../validators/add-property.validator";
+import { addPropertyRoomsSchema } from "../../validators/add-property.validator";
 import { paginationQuerySchema } from "../../validators/pagination.validator";
 
 const MAX_PROPERTY_PICTURES = 3;
@@ -34,7 +34,6 @@ const parseRooms = (value: unknown): unknown => {
 
 const PropertiesRoomsController = {  
   async getPropertiesByUser(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const pagination = paginationQuerySchema.parse(req.query);
     const query = { ...pagination, limit: Math.min(pagination.limit, 2) };
     const result = await PropertiesRoomsService.getPropertiesForHomeByUser(
@@ -45,9 +44,7 @@ const PropertiesRoomsController = {
   },
 
   async addProperty(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
-
-    const input = addPropertySchema.parse({
+    const input = addPropertyRoomsSchema.parse({
       ...req.body,
       latitude: parseNullableNumber(req.body?.latitude, "latitude"),
       longitude: parseNullableNumber(req.body?.longitude, "longitude"),
@@ -84,13 +81,6 @@ const PropertiesRoomsController = {
       roomPictures.set(roomIndex, pictures);
     }
 
-    const create = await PropertiesRoomsService.create(
-      req.auth.id,
-      input,
-      propertyPictures,
-      roomPictures,
-    );
-
     res.status(200).send({
       message: "Property created successfully!",
     });
@@ -98,6 +88,10 @@ const PropertiesRoomsController = {
 
   async getPropertyDetails(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new AppError("Property ID is required!", 400);
+    }
+
     const propertyDetails = await PropertiesRoomsService.getPropertyDetails(id);
     res.status(200).send({
       message: "Property details retrieved successfully!",

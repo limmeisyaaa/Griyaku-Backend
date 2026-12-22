@@ -5,7 +5,6 @@ import PropertyCategoryService from "./property-category.service";
 
 const PropertyCategoryController = {
   async getCategoryByUser(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const categories = await PropertyCategoryService.getCategoryByUser(req.auth.id);
 
     res.status(200).send({
@@ -15,9 +14,12 @@ const PropertyCategoryController = {
   },
   
   async addCategory(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const input = propertyCategorySchema.parse(req.body);
-    const create = await PropertyCategoryService.createCategory(req.auth.id, input);
+    const data = {
+      ...input,
+      userId: req.auth?.id,
+    };
+    const create = await PropertyCategoryService.createCategory(data);
 
     res.status(200).send({
       message: "Property category created successfully!",
@@ -26,8 +28,10 @@ const PropertyCategoryController = {
   },
 
   async deleteCategory(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new AppError("Property category ID is required!", 400);
+    }
     const deleted = await PropertyCategoryService.deleteCategory(id);
 
     res.status(200).send({
@@ -37,8 +41,11 @@ const PropertyCategoryController = {
   },
 
   async editCategory(req: Request, res: Response): Promise<void> {
-    if (!req.auth) throw new AppError("Unauthorized access!", 401);
     const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new AppError("Property ID is required!", 400);
+    }
+
     const input = propertyCategorySchema.parse(req.body);
     const updated = await PropertyCategoryService.editCategory(id, input);
 
