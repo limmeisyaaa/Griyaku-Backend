@@ -1,15 +1,20 @@
 import type { Request, Response } from "express";
 import AppError from "../../errors/app-error";
 import { propertyCategorySchema } from "../../validators/property-category.validator";
+import { paginationQuerySchema } from "../../validators/pagination.validator";
 import PropertyCategoryService from "./property-category.service";
 
 const PropertyCategoryController = {
   async getCategoryByUser(req: Request, res: Response): Promise<void> {
-    const categories = await PropertyCategoryService.getCategoryByUser(req.auth.id);
+    const query = paginationQuerySchema.parse(req.query);
+    const result = await PropertyCategoryService.getCategoryByUser(
+      req.auth.id,
+      query,
+    );
 
     res.status(200).send({
       message: "Property categories retrieved successfully!",
-      data: categories,
+      ...result,
     });
   },
   
