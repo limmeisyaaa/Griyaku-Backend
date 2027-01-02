@@ -35,6 +35,13 @@ enum PriceChangeType {
   @@map("price_change_type")
 }
 
+enum PriceChangeAction {
+  INCREASE
+  DECREASE
+
+  @@map("price_change_action")
+}
+
 enum PrimaryPropertyType {
   VILLA
   APARTMENT
@@ -191,13 +198,14 @@ model RoomUnavailability {
 }
 
 model PeakSeasonRate {
-  id          String          @id @default(uuid()) @db.Uuid
-  roomId      String          @map("room_id") @db.Uuid
-  startDate   DateTime        @map("start_date") @db.Date
-  endDate     DateTime        @map("end_date") @db.Date
-  changeType  PriceChangeType @map("change_type")
-  changeValue Decimal         @map("change_value") @db.Decimal(12, 2)
-  createdAt   DateTime        @default(now()) @map("created_at")
+  id            String            @id @default(uuid()) @db.Uuid
+  roomId        String            @map("room_id") @db.Uuid
+  startDate     DateTime          @map("start_date") @db.Date
+  endDate       DateTime          @map("end_date") @db.Date
+  changeType    PriceChangeType   @map("change_type")
+  changeValue   Decimal           @map("change_value") @db.Decimal(12, 2)
+  changeAction  PriceChangeAction @map("change_action")
+  createdAt     DateTime          @default(now()) @map("created_at")
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 

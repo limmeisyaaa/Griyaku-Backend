@@ -14,6 +14,11 @@ publicPropertyRouter.get(
 );
 
 publicPropertyRouter.get(
+  "/properties/view/:id",
+  PublicPropertyController.getPublicPropertyById,
+);
+
+publicPropertyRouter.get(
   "/properties/:category",
   PublicPropertyController.getPublicPropertyByCategory,
 );
