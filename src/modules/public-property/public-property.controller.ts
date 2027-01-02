@@ -38,6 +38,25 @@ const PublicPropertyController = {
       ...result,
     });
   },
+
+  async getPublicPropertyById(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new AppError("Property ID is required!", 400);
+    }
+    const { startDate, endDate, guests } = publicPropertySearchSchema.parse(
+      req.query,
+    );
+    const property = await PublicPropertyService.getPublicPropertyById(id, {
+      startDate,
+      endDate,
+      guests,
+    });
+    res.status(200).send({
+      message: "Public property retrieved successfully!",
+      data: property,
+    });
+  },
 };
 
 export default PublicPropertyController;

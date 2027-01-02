@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const publicPropertySearchSchema = z
-  .strictObject({
+  .object({
     searchValue: z.string().trim().default(""),
     startDate: z.coerce.date().refine(
       (date) => date.getTime() >= new Date().setHours(0, 0, 0, 0),
@@ -17,4 +17,9 @@ export const publicPropertySearchSchema = z
 
 export type PublicPropertySearchInput = z.infer<
   typeof publicPropertySearchSchema
+>;
+
+export type PublicPropertyAvailabilityInput = Pick<
+  PublicPropertySearchInput,
+  "startDate" | "endDate" | "guests"
 >;

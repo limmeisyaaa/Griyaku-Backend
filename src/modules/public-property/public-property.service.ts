@@ -1,7 +1,15 @@
-import { PrimaryPropertyType } from "../../generated/prisma";
+import {
+  PriceChangeAction,
+  PriceChangeType,
+  PrimaryPropertyType,
+  type PeakSeasonRate,
+} from "../../generated/prisma";
 import AppError from "../../errors/app-error";
 import type { PaginationQuery } from "../../validators/pagination.validator";
-import type { PublicPropertySearchInput } from "../../validators/public-property.validator";
+import type {
+  PublicPropertyAvailabilityInput,
+  PublicPropertySearchInput,
+} from "../../validators/public-property.validator";
 import { buildMeta } from "../../utils/pagination";
 import PublicPropertyRepository from "./public-property.repository";
 
@@ -18,11 +26,64 @@ const getToday = (): Date => {
   );
 };
 
+type PriceRate = Pick<
+  PeakSeasonRate,
+  | "id"
+  | "startDate"
+  | "changeType"
+  | "changeValue"
+  | "changeAction"
+>;
+
+const getClosestPeakSeasonRate = <Rate extends PriceRate>(
+  rates: Rate[],
+  startDate: Date,
+): Rate | undefined =>
+  rates.reduce<Rate | undefined>((closest, rate) => {
+    if (!closest) {
+      return rate;
+    }
+
+    const distance = Math.abs(rate.startDate.getTime() - startDate.getTime());
+    const closestDistance = Math.abs(
+      closest.startDate.getTime() - startDate.getTime(),
+    );
+
+    if (
+      distance < closestDistance ||
+      (distance === closestDistance &&
+        (rate.startDate.getTime() < closest.startDate.getTime() ||
+          (rate.startDate.getTime() === closest.startDate.getTime() &&
+            rate.id < closest.id)))
+    ) {
+      return rate;
+    }
+
+    return closest;
+  }, undefined);
+
+const calculateBasePrice = (basePrice: number, rate?: PriceRate): number => {
+  if (!rate) {
+    return basePrice;
+  }
+
+  const changeValue = Number(rate.changeValue);
+  const adjustment =
+    rate.changeType === PriceChangeType.NOMINAL
+      ? changeValue
+      : (basePrice * changeValue) / 100;
+
+  return rate.changeAction === PriceChangeAction.INCREASE
+    ? basePrice + adjustment
+    : basePrice - adjustment;
+};
+
 const buildPublicProperties = async (
   categoryType?: PrimaryPropertyType,
 ) => {
+    const today = getToday();
     const { properties, reviews } =
-      await PublicPropertyRepository.getPublicProperties(getToday(), categoryType);
+      await PublicPropertyRepository.getPublicProperties(today, categoryType);
     const reviewsByPropertyId = new Map(
       reviews.map((review) => [review.propertyId, review]),
     );
@@ -30,23 +91,17 @@ const buildPublicProperties = async (
     const mappedProperties = properties.map((property) => {
       const review = reviewsByPropertyId.get(property.id);
       const rooms = property.rooms.map((room) => {
-        const basePrice = Number(room.basePrice);
-        const rate = room.peakSeasonRates[0];
-        const price = rate
-          ? basePrice +
-            (rate.changeType === "NOMINAL"
-              ? Number(rate.changeValue)
-              : (basePrice * Number(rate.changeValue)) / 100)
-          : basePrice;
+        const originalBasePrice = Number(room.basePrice);
+        const rate = getClosestPeakSeasonRate(room.peakSeasonRates, today);
+        const price = calculateBasePrice(originalBasePrice, rate);
 
         return {
-          basePrice,
+          basePrice: originalBasePrice,
           price,
-          priceDropped: price < basePrice,
+          priceDropped: price < originalBasePrice,
           rateCreatedAt: rate?.createdAt ?? null,
         };
       });
-      const basePrices = rooms.map((room) => room.basePrice);
       const currentPrices = rooms.map((room) => room.price);
       const priceDropDate = rooms
         .filter((room) => room.priceDropped)
@@ -73,19 +128,14 @@ const buildPublicProperties = async (
         reviewCount: review?._count.rating ?? 0,
         createdAt: property.createdAt,
         priceDropDate,
-        baseBestPrice:
-          basePrices.length > 0 ? Math.min(...basePrices) : null,
-        currentBestPrice:
+        bestPrice:
           currentPrices.length > 0 ? Math.min(...currentPrices) : null,
       };
     });
 
-    const toPropertySummary = (
-      property: (typeof mappedProperties)[number],
-      bestPrice: number | null,
-    ) => ({
+    const toPropertySummary = (property: (typeof mappedProperties)[number]) => ({
       ...property.data,
-      bestPrice,
+      bestPrice: property.bestPrice,
     });
 
     const mostReviewedProperties = mappedProperties
@@ -122,29 +172,23 @@ const buildPublicProperties = async (
       )
       .sort(
         (left, right) =>
-          (left.baseBestPrice ?? Number.POSITIVE_INFINITY) -
-            (right.baseBestPrice ?? Number.POSITIVE_INFINITY) ||
+          (left.bestPrice ?? Number.POSITIVE_INFINITY) -
+            (right.bestPrice ?? Number.POSITIVE_INFINITY) ||
           right.createdAt.getTime() - left.createdAt.getTime(),
       );
 
     return {
       popularProperties: popularCandidates
         .slice(0, 8)
-        .map((property) =>
-          toPropertySummary(property, property.baseBestPrice),
-        ),
+        .map(toPropertySummary),
       priceDrop: [
-        ...priceDropCandidates.map((property) =>
-          toPropertySummary(property, property.currentBestPrice),
-        ),
+        ...priceDropCandidates.map(toPropertySummary),
         ...lowestPriceCandidates
           .slice(0, 10 - priceDropCandidates.length)
-          .map((property) =>
-            toPropertySummary(property, property.baseBestPrice),
-          ),
+          .map(toPropertySummary),
       ],
       newListings: mappedProperties.map(
-        (property) => toPropertySummary(property, property.baseBestPrice),
+        toPropertySummary,
       ).slice(0, 10),
     };
 };
@@ -171,6 +215,29 @@ const PublicPropertyService = {
     return buildPublicProperties(categoryType);
   },
 
+  async getPublicPropertyById(
+    id: string,
+    input: PublicPropertyAvailabilityInput,
+  ) {
+    const property = await PublicPropertyRepository.getPublicPropertyById(
+      id,
+      input,
+    );
+    if (!property) {
+      throw new AppError("Property not found!", 404);
+    }
+    return {
+      ...property,
+      rooms: property.rooms.map((room) => ({
+        ...room,
+        basePrice: calculateBasePrice(
+          Number(room.basePrice),
+          getClosestPeakSeasonRate(room.peakSeasonRates, input.startDate),
+        ),
+      })),
+    };
+  },
+
   async searchPublicProperties(
     input: PublicPropertySearchInput,
     query: PaginationQuery,
@@ -191,9 +258,20 @@ const PublicPropertyService = {
         category: property.category,
         propertyPicture: property.pictures[0]?.pictureUrl ?? null,
         rating: ratingsByPropertyId.get(property.id) ?? null,
-        bestPrice: property.rooms[0]
-          ? Number(property.rooms[0].basePrice)
-          : null,
+        bestPrice:
+          property.rooms.length > 0
+            ? Math.min(
+                ...property.rooms.map((room) =>
+                  calculateBasePrice(
+                    Number(room.basePrice),
+                    getClosestPeakSeasonRate(
+                      room.peakSeasonRates,
+                      input.startDate,
+                    ),
+                  ),
+                ),
+              )
+            : null,
       })),
       meta: buildMeta(query.page, query.limit, total),
     };

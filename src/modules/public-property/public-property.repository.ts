@@ -5,8 +5,30 @@ import {
   type PrimaryPropertyType,
 } from "../../generated/prisma";
 import type { PaginationQuery } from "../../validators/pagination.validator";
-import type { PublicPropertySearchInput } from "../../validators/public-property.validator";
+import type {
+  PublicPropertyAvailabilityInput,
+  PublicPropertySearchInput,
+} from "../../validators/public-property.validator";
 import { toSkipTake } from "../../utils/pagination";
+
+const availableRoomFilter = (
+  input: PublicPropertyAvailabilityInput,
+): Prisma.RoomWhereInput => ({
+  capacity: { gte: input.guests },
+  orders: {
+    none: {
+      status: { not: OrderStatus.CANCELLED },
+      checkInDate: { lt: input.endDate },
+      checkOutDate: { gt: input.startDate },
+    },
+  },
+  unavailabilities: {
+    none: {
+      startDate: { lt: input.endDate },
+      endDate: { gte: input.startDate },
+    },
+  },
+});
 
 const PublicPropertyRepository = {
   async getPublicProperties(today: Date, categoryType?: PrimaryPropertyType) {
@@ -46,10 +68,13 @@ const PublicPropertyRepository = {
                   startDate: { lte: today },
                   endDate: { gte: today },
                 },
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ startDate: "asc" }, { id: "asc" }],
                 select: {
+                  id: true,
+                  startDate: true,
                   changeType: true,
                   changeValue: true,
+                  changeAction: true,
                   createdAt: true,
                 },
               },
@@ -78,24 +103,9 @@ const PublicPropertyRepository = {
     input: PublicPropertySearchInput,
     query: PaginationQuery,
   ) {
-    const availableRoomFilter = {
-      capacity: { gte: input.guests },
-      orders: {
-        none: {
-          status: { not: OrderStatus.CANCELLED },
-          checkInDate: { lt: input.endDate },
-          checkOutDate: { gt: input.startDate },
-        },
-      },
-      unavailabilities: {
-        none: {
-          startDate: { lt: input.endDate },
-          endDate: { gte: input.startDate },
-        },
-      },
-    };
+    const roomFilter = availableRoomFilter(input);
     const where: Prisma.PropertyWhereInput = {
-      rooms: { some: availableRoomFilter },
+      rooms: { some: roomFilter },
       ...(input.searchValue
         ? {
             OR: [
@@ -143,10 +153,24 @@ const PublicPropertyRepository = {
             take: 1,
           },
           rooms: {
-            where: availableRoomFilter,
-            orderBy: { basePrice: "asc" },
-            take: 1,
-            select: { basePrice: true },
+            where: roomFilter,
+            select: {
+              basePrice: true,
+              peakSeasonRates: {
+                where: {
+                  startDate: { lt: input.endDate },
+                  endDate: { gte: input.startDate },
+                },
+                orderBy: [{ startDate: "asc" }, { id: "asc" }],
+                select: {
+                  id: true,
+                  startDate: true,
+                  changeType: true,
+                  changeValue: true,
+                  changeAction: true,
+                },
+              },
+            },
           },
         },
       }),
@@ -164,6 +188,73 @@ const PublicPropertyRepository = {
         : [];
 
     return { properties, reviews, total };
+  },
+
+  async getPublicPropertyById(
+    id: string,
+    input: PublicPropertyAvailabilityInput,
+  ) {
+    return prisma.property.findUnique({
+      where: { id },
+      include: {
+        tenant: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
+          },
+        },
+        category: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            categoryType: true,
+          },
+        },
+        pictures: {
+          orderBy: [
+            { isPrimary: "desc" },
+            { createdAt: "asc" },
+            { id: "asc" },
+          ],
+        },
+        rooms: {
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          include: {
+            pictures: {
+              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            },
+            unavailabilities: {
+              where: {
+                startDate: { lt: input.endDate },
+                endDate: { gte: input.startDate },
+              },
+              orderBy: [{ startDate: "asc" }, { id: "asc" }],
+            },
+            peakSeasonRates: {
+              where: {
+                startDate: { lt: input.endDate },
+                endDate: { gte: input.startDate },
+              },
+              orderBy: [{ startDate: "asc" }, { id: "asc" }],
+            },
+          },
+        },
+        reviews: {
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
   },
 };
 
